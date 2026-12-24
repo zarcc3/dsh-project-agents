@@ -1,0 +1,62 @@
+{
+  "name": "@local/dsh-project-agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Project-scoped subagent roles, role-aware delegation, a Current team session tab, and a Role library sidebar panel for DeepSeek Harness.",
+  "license": "MIT",
+  "author": "zarcc3",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "project",
+    "subagents",
+    "roles",
+    "skills",
+    "plugin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zarcc3/dsh-project-agents.git"
+  },
+  "homepage": "https://github.com/zarcc3/dsh-project-agents#readme",
+  "bugs": {
+    "url": "https://github.com/zarcc3/dsh-project-agents/issues"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "roles.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check roles.js && node --check client.js",
+    "test": "node --test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-session-panel"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "项目子 Agent 调度",
+    "description": "为每个项目维护子 Agent 角色库；Project 主 Agent 可按角色分派任务，会话标签和 Session panel 查看当前团队，左侧栏角色库编辑角色提示词、工具权限和默认模型。"
+  }
+}

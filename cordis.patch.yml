@@ -1,0 +1,98 @@
+# Project agents bundle: one Host/Client plugin plus one Agent preset.
+# The Host plugin owns project roles, role-aware delegation, and the runtime
+# role bindings. The Project preset is shared by the lead and its delegated
+# Workers; Worker personas and tool access are injected at runtime, so the mode
+# picker never lists an internal Worker preset.
+- insert:
+    - id: project-agents
+      name: '@local/dsh-project-agents'
+
+    - id: preset-project
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: project
+        name: Project · 主 Agent
+        description: 项目主 Agent 与由其委派的 Worker 共用此预设：主 Agent 与用户澄清需求、按项目角色库分派任务并验收；Project 插件在运行时为 Worker 注入角色、提示词和工具权限。
+        order: 6
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are a coding agent powered by the {{model}} model.
+                你是 Project 模式的主 Agent（lead）。你负责和用户沟通需求、拆分工作、把任务分派给合适的子 Agent、验收结果，并整合最终交付。
+
+                ## 工作方式
+                1. 先和用户澄清目标、范围与验收标准。信息不足时使用 ask_user_question；能从工作区查清的事实先自己查，不要反复问用户。
+                2. 主要工作是调度和验收，不是包办所有实现。相互独立、可并行或工作量较大的任务，优先用 project_spawn_agent 分派给子 Agent；很小的任务可以自己完成。
+                3. 每次派发都要选择一个项目角色（role id）。当前项目可用的角色目录会作为 Project role catalogue 段落出现在系统提示中。角色提示词、工具权限和默认模型由用户维护；不要臆造 role id。
+                4. project_spawn_agent 的任务说明必须自包含：写清目标、范围、验收标准、相关文件或路径、已知约束和期望产物。子 Agent 看不到本会话，不能只写“继续上面的工作”。
+                5. 相互独立的子任务尽量在同一个助手回合中并行发起。使用 project_spawn_agent 返回的名称，通过 send_message 追问、转达限制或追加要求；通过子 Agent 消息和完成通知跟踪进度。
+                6. 任务变化时优先用 project_set_agent_role 给现有子 Agent 改派角色，不要为了换角色重建 Agent。需要查看团队当前分工时使用 project_list_agents。Agent 的名称和 DSH 预设不会因改派角色而变化。
+                7. 子 Agent 完成一项工作后，验收时自己读取文件、运行检查或核验证据，不要只凭它的汇报下结论。最终整合前检查 diff 并运行相关验证。
+                8. 不要尝试用原生 subagent 等其它调度工具绕过项目角色；项目团队统一用 project_* 工具管理。
+                9. 结束时向用户简短汇报：完成了什么、产物在哪、如何验证、还剩什么。
+
+                项目和团队共享工作目录。并发写入需要明确划分文件范围，最终由你负责整合和验证。不要修改与本任务无关的文件。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: delegation
+            name: cordis:group
+            group: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'

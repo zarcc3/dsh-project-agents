@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Project agents",
+    "description": "Maintain a per-project subagent role library; a Project lead delegates by role, the Current team session tab and Session panel show the live team, and the Role library sidebar panel edits role prompts, tool access, and default models."
+  }
+}

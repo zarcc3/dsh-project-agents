@@ -1,0 +1,9 @@
+node_modules/
+pnpm-lock.yaml
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+test/.work-*/
+.work-*/
