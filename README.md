@@ -214,7 +214,7 @@ Worker 与主 Agent 共用 Project 预设，角色层决定它实际可见的工
 
 ## 兼容性
 
-兼容性目标见 `package.json` 的 `engines.dsh`（`^0.3.0-rc.3`）；当前已在 DSH `0.3.0-rc.5` 上加载运行。Host 使用了 `ctx.tools`、`ctx.skills`、`ctx.subagents`、`ctx.agents`、`ctx.systemPrompt`、`ctx.webServer`、可选的 `ctx.workspaceRegistry`、`ctx.sessionQuery`、`ctx.llm` 和 `ctx.agentTeams` 服务；Web Client 使用了 `uiWorkspace` 服务以及会话面板 section 槽位。
+兼容性目标见 `package.json` 的 `engines.dsh`（`^0.4.0-rc.1`）；当前已在 DSH `0.4.0-rc.1` 上加载运行。该版本修复了 workspace 环境目录解析与 `conversation.view` 布局，并核对了子 Agent 启动、通信和模型调用契约。Host 使用了 `ctx.tools`、`ctx.skills`、`ctx.subagents`、`ctx.agents`、`ctx.systemPrompt`、`ctx.webServer`、可选的 `ctx.workspaceRegistry`、`ctx.sessionQuery`、`ctx.llm` 和 `ctx.agentTeams` 服务；Web Client 使用了 `uiWorkspace` 服务以及会话面板 section 槽位。
 
 ## 开发与测试
 

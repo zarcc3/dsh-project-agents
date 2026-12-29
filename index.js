@@ -694,12 +694,26 @@ export async function apply(ctx, config = {}) {
     }
   }
 
+  function workspaceMainDirectory(registry, workspace) {
+    if (!workspace) return null
+    try {
+      if (workspace.defaultEnvironmentId && typeof registry?.environments?.mainDirectory === 'function') {
+        const directory = registry.environments.mainDirectory(workspace.defaultEnvironmentId)
+        if (typeof directory === 'string' && directory.length > 0) return directory
+      }
+    } catch {
+      // Older registry projections expose the directory directly on the Workspace.
+    }
+    return typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : null
+  }
+
   async function projectPathForCwd(cwd) {
     const registry = ctx.get('workspaceRegistry')
     if (registry) {
       try {
         const workspace = await registry.resolveByPath(cwd)
-        if (workspace?.path) return workspace.path
+        const directory = workspaceMainDirectory(registry, workspace)
+        if (directory) return directory
       } catch {
         // A missing or unmodeled directory still gets a project-local store.
       }
@@ -920,10 +934,12 @@ export async function apply(ctx, config = {}) {
     const registry = ctx.get('workspaceRegistry')
     if (registry) {
       for (const workspace of registry.list()) {
+        const directory = workspaceMainDirectory(registry, workspace)
+        if (!directory) continue
         projects.push({
           id: `ws:${workspace.id}`,
           title: workspace.title,
-          path: workspace.path,
+          path: directory,
           registered: true,
         })
       }

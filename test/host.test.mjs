@@ -46,17 +46,26 @@ function samePath(left, right) {
 class FakeHost {
   constructor(projectPath) {
     this.projectPath = projectPath
-    this.workspace = { id: 'w1', path: projectPath, title: 'Test project' }
+    this.workspace = { id: 'w1', title: 'Test project', defaultEnvironmentId: 'env-w1' }
+    this.workspaceEnvironments = new Map([['env-w1', projectPath]])
     this.agentsMap = new Map()
     this.listeners = new Map()
     this.routes = new Map()
     this.registeredTools = new Map()
     this.modelCalls = []
     this.sentMessages = []
+    this.activationSpecs = []
     this.nameCounter = 0
     this.workspaceRegistry = {
       list: () => [this.workspace],
-      resolveByPath: async path => (samePath(path, this.workspace.path) ? this.workspace : undefined),
+      environments: {
+        mainDirectory: id => this.workspaceEnvironments.get(id),
+      },
+      resolveByPath: async path => (
+        samePath(path, this.workspaceEnvironments.get(this.workspace.defaultEnvironmentId))
+          ? this.workspace
+          : undefined
+      ),
     }
     this.llm = {
       listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek Account' }],
@@ -142,12 +151,12 @@ class FakeHost {
           }
           throw new Error(`agent "${name}" was not found`)
         },
-        selectModel: async (childId, selection) => {
+        selectModel: async (childId, selection, authority, signal) => {
           const agent = host.agentsMap.get(childId)
           if (!agent) throw new Error(`agent "${childId}" was not found`)
           const next = { ...selection }
           agent.currentModel = next
-          host.modelCalls.push({ childId, selection: next })
+          host.modelCalls.push({ childId, selection: next, authority, signal })
           return next
         },
         listDescendants: async (rootId) => [...host.agentsMap.values()]
@@ -165,6 +174,7 @@ class FakeHost {
             depth: 1,
           })),
         startActivation: async spec => {
+          host.activationSpecs.push(spec)
           const name = spec.name || `agent-${++host.nameCounter}`
           const worker = host.addAgent({
             id: spec.childId,
@@ -376,6 +386,12 @@ async function createHarness(t, options = {}) {
 test('project tools spawn a role-bound worker, and role edits and reassignment update it live', async (t) => {
   const { host, lead } = await createHarness(t)
 
+  const projects = await host.request({ path: '/plugin-api/project-agents/projects' })
+  assert.equal(projects.status, 200)
+  const workspaceProject = projects.body.projects.find(project => project.id === 'ws:w1')
+  assert.equal(workspaceProject.path, host.projectPath)
+  assert.equal(workspaceProject.registered, true)
+
   assert.match(host.sectionText(lead, 'project:role-catalog'), /`developer`/)
   assert.match(host.sectionText(lead, 'project:lead-progress'), /project_list_agents/)
   assert.match(host.sectionText(lead, 'project:lead-progress'), /wait_agent/)
@@ -408,6 +424,13 @@ test('project tools spawn a role-bound worker, and role edits and reassignment u
   )
   const worker = host.agentsMap.get(spawned.sessionId)
   assert.equal(spawned.role, 'developer')
+  const activation = host.activationSpecs.at(-1)
+  assert.equal(activation.provider, 'spawn')
+  assert.equal(activation.delivery, 'parent')
+  assert.equal(activation.parent, lead)
+  assert.equal(activation.agentPreset, 'project')
+  assert.ok(activation.childId)
+  assert.ok(activation.signal)
   assert.equal(worker.session.header.agentPreset, 'project')
   assert.equal(worker.parent.id, lead.id)
   assert.ok(!host.agentTeamCalls.some(call => call.agentId === worker.id))
@@ -491,6 +514,8 @@ test('project tools spawn a role-bound worker, and role edits and reassignment u
   assert.equal(worker.currentModel.model, 'deepseek-chat')
   assert.equal(host.modelCalls.at(-1).childId, worker.id)
   assert.equal(host.modelCalls.at(-1).selection.model, 'deepseek-chat')
+  assert.equal(host.modelCalls.at(-1).authority.kind, 'user')
+  assert.ok(host.modelCalls.at(-1).signal)
 
   state = await host.readState()
   assert.equal(state.assignments[worker.id].roleId, 'researcher')
@@ -1217,10 +1242,13 @@ test('the global skill library API reports usage, creates skills, and deletes ac
       },
     ],
   }, null, 2)}\n`, 'utf8')
-  const secondWorkspace = { id: 'w2', title: 'Second project', path: secondPath }
+  const secondWorkspace = { id: 'w2', title: 'Second project', defaultEnvironmentId: 'env-w2' }
+  host.workspaceEnvironments.set('env-w2', secondPath)
   host.workspaceRegistry.list = () => [host.workspace, secondWorkspace]
   host.workspaceRegistry.resolveByPath = async path => (
-    [host.workspace, secondWorkspace].find(item => samePath(item.path, path))
+    [host.workspace, secondWorkspace].find(item => (
+      samePath(host.workspaceEnvironments.get(item.defaultEnvironmentId), path)
+    ))
   )
 
   const library = await host.request({ path: '/plugin-api/project-agents/skill-library' })
@@ -1348,6 +1376,7 @@ test('Workers propose skills, and the lead resolves them with unique names only 
   assert.equal(host.sentMessages.length, 1)
   assert.equal(host.sentMessages[0].from, worker.id)
   assert.equal(host.sentMessages[0].to, lead.id)
+  assert.ok(host.sentMessages[0].signal)
   const report = host.sentMessages[0].content.map(block => block.text).join('')
   assert.match(report, /待审批 Skill 提议/)
   assert.match(report, /notes-workflow/)

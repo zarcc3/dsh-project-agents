@@ -354,11 +354,18 @@ test('client module registers the role-library, sidebar, and current-team slots'
     'sidebar.panellist',
   ])
   const teamView = teamViewComponent({ sessionId: 'session-1' })
-  assert.equal(teamView.props['data-conversation-composer-overlay'], '')
+  assert.ok(!('data-conversation-composer-overlay' in teamView.props), 'the removed composer-overlay marker must not be used')
   assert.equal(teamView.props['data-project-team-view'], '')
+  assert.ok(
+    teamView.children.some(child => child?.props?.className === 'pa-viewScroll'),
+    'the team view must use its own scroll container',
+  )
   const teamStyle = teamView.children.find(child => child.type === 'style')
   assert.ok(teamStyle, 'the team view must carry its CSS')
-  assert.match(teamStyle.children.join(''), /data-conversation-scroll\]\:has\(\[data-project-team-view\]\) > \[data-composer-seat\]\{display:none!important\}/)
+  const teamCss = teamStyle.children.join('')
+  assert.match(teamCss, /\.pa-view\{[^}]*flex:1 1 0[^}]*margin-block:1px calc\(-1 \* var\(--dsh-composer-height, 152px\)\)/)
+  assert.match(teamCss, /\.pa-viewScroll\{[^}]*overflow:auto/)
+  assert.match(teamCss, /\[data-conversation-scroll\]:has\(\[data-project-team-view\]\) > \[data-composer-seat\]\{display:none!important\}/)
   assert.match(source, /const zh = \{/)
   assert.match(source, /const en = \{/)
 })
